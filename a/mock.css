@@ -199,6 +199,29 @@ button.mock-drop-btn {
   padding-right: 0.4rem;
 }
 
+.frame-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.frame-step .btn {
+  min-height: 1.65rem;
+  padding: 0.15rem 0.4rem;
+}
+
+.frame-step .form-select {
+  width: 3.5rem;
+  min-width: 3.5rem;
+  padding-right: 1.25rem;
+  background-position: right 0.2rem center;
+}
+
+.tl-scroll.is-armed {
+  outline: 1px solid var(--thingino-yellow);
+  outline-offset: 1px;
+}
+
 .mock-drop[data-drop="fps"] .mock-drop-btn,
 .mock-drop[data-drop="export-kind"] .mock-drop-btn {
   min-width: 0;
@@ -566,6 +589,7 @@ button.mock-drop-btn {
   border: 1px solid var(--bs-border-color);
   border-radius: 0;
   scrollbar-width: none;
+  padding: 0 2.4rem;
 }
 
 .tl-scroll::-webkit-scrollbar {
@@ -740,9 +764,8 @@ button.mock-drop-btn {
 }
 
 .tl-ticks {
-  display: flex;
-  justify-content: space-between;
-  gap: 0;
+  position: relative;
+  height: 1.05rem;
   min-width: 0;
   color: var(--bs-secondary-color);
   font-size: 0.75rem;
@@ -750,8 +773,11 @@ button.mock-drop-btn {
 }
 
 .tl-ticks span {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
   white-space: nowrap;
+  text-align: center;
 }
 
 .mock-file-scroll {
@@ -1094,6 +1120,17 @@ button.mock-drop-btn {
   grid-template-columns: minmax(11rem, 1fr);
   gap: 0.1rem;
   padding: 0;
+}
+
+#play-data .form-select {
+  width: auto;
+  min-width: 14rem;
+}
+
+.mock-shot.has-still {
+  background-color: #000;
+  background-size: cover;
+  background-position: center;
 }
 
 .mock-shot {

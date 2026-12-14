@@ -70,7 +70,8 @@
     return out;
   }
 
-  var CLIPS = buildDay();
+  var SAMPLE_CLIPS = buildDay();
+  var CLIPS = SAMPLE_CLIPS;
 
   function buildStills() {
     var out = [];
@@ -105,7 +106,11 @@
     return out;
   }
 
-  var STILLS = buildStills();
+  var SAMPLE_STILLS = buildStills();
+  var STILLS = SAMPLE_STILLS;
+  var datasets = { sample: null };
+  var datasetId = "sample";
+  var localMedia = null;
 
   var AUDIO = [
     { id: "a1", at: "2026-12-13T20:15:00", dur: 240, format: "AAC", rate: "48 kHz" },
@@ -149,6 +154,8 @@
   var audioOn = true;
   var motionBoxes = false;
   var speed = 1;
+  var frameSkip = 0;
+  var timelineArmed = false;
   var playAt = null;
   var scrubbing = false;
   var scrubX = 0;
@@ -396,11 +403,53 @@
     bootstrap.Modal.getOrCreateInstance(document.getElementById("deleteModal")).show();
   }
 
+  function boxStyle(box) {
+    return "left:" + (box[0] * 100) + "%;top:" + (box[1] * 100) + "%;width:" + (box[2] * 100) + "%;height:" + (box[3] * 100) + "%";
+  }
+
+  function boxAt(clip, t) {
+    var box = clip.box;
+    if (!box) return null;
+    var path = clip.path || [];
+    if (!path.length) return box;
+    var w = box[2];
+    var h = box[3];
+    var pt = path[0];
+    for (var i = 0; i < path.length; i++) {
+      if (path[i][2] <= t) pt = path[i];
+      else {
+        var prev = i ? path[i - 1] : path[i];
+        var next = path[i];
+        var span = next[2] - prev[2];
+        var u = span ? (t - prev[2]) / span : 0;
+        pt = [prev[0] + (next[0] - prev[0]) * u, prev[1] + (next[1] - prev[1]) * u];
+        break;
+      }
+    }
+    return [pt[0] - w / 2, pt[1] - h, w, h];
+  }
+
+  function clearLiveBoxes() {
+    var host = document.getElementById("play-live-boxes");
+    if (host) host.innerHTML = "";
+  }
+
+  function addLiveBox(box, text) {
+    var host = document.getElementById("play-live-boxes");
+    if (!host || !box) return;
+    var el = document.createElement("div");
+    el.className = "mock-box";
+    el.style.cssText = boxStyle(box);
+    el.textContent = text || "";
+    host.appendChild(el);
+  }
+
   function paintStage() {
     var picture = document.getElementById("play-picture");
     var label = document.getElementById("play-stage-label");
     var box = document.getElementById("play-det-box");
     var motion = document.getElementById("play-motion-box");
+    clearLiveBoxes();
     if (view === "audio" || view === "snapshots") {
       picture.classList.add("d-none");
       return;
@@ -415,8 +464,18 @@
         var name = labels[clip.id] ? " · " + labels[clip.id] : "";
         text = (playing ? "Playing " : "Stopped ") + playLabel(playAt || new Date(clip.at).getTime()) + " " + clip.stream + ", " + clip.type + name;
         if (!audioOn) text += " · no audio";
-        det = showDet && (clip.type === "detect" || clip.type === "alert");
-        mot = motionBoxes && clip.type === "motion";
+        det = !localMedia && showDet && (clip.type === "detect" || clip.type === "alert");
+        mot = !localMedia && motionBoxes && clip.type === "motion";
+        if (localMedia && showDet && playAt !== null) {
+          var t = playAt / 1000;
+          CLIPS.forEach(function (c) {
+            if (c.type !== "detect" && c.type !== "alert") return;
+            if (!c.box) return;
+            var t0 = new Date(c.at).getTime() / 1000;
+            if (t < t0 || t > t0 + (c.dur || 0)) return;
+            addLiveBox(boxAt(c, t), c.cls || "");
+          });
+        }
       }
     } else {
       var still = STILLS.filter(function (s) { return s.id === openId; })[0];
@@ -427,6 +486,57 @@
     label.textContent = text;
     box.classList.toggle("d-none", !det);
     motion.classList.toggle("d-none", !mot);
+    syncVideo();
+  }
+
+  function syncVideo() {
+    var video = document.getElementById("play-video");
+    var img = document.querySelector("#play-picture img");
+    if (!video) return;
+    var start = localMedia ? new Date(localMedia.start).getTime() : 0;
+    var end = localMedia ? new Date(localMedia.end).getTime() : 0;
+    var on = !!(localMedia && localMedia.video && view === "recordings" && playAt !== null && playAt >= start && playAt <= end);
+    if (!on) {
+      if (!video.paused) video.pause();
+      video.classList.add("d-none");
+      if (img) img.classList.remove("d-none");
+      return;
+    }
+    video.classList.remove("d-none");
+    if (img) img.classList.add("d-none");
+    if (video.getAttribute("src") !== localMedia.video) video.src = localMedia.video;
+    var t = (playAt - start) / 1000;
+    var rate = Math.min(8, Math.max(0.25, speed || 1));
+    if (playing) {
+      video.playbackRate = rate;
+      if (video.paused) video.play().catch(function () {});
+      if (Math.abs(video.currentTime - t) > 0.5) video.currentTime = t;
+    } else {
+      if (!video.paused) video.pause();
+      if (!isNaN(video.currentTime) && Math.abs(video.currentTime - t) > 0.04) video.currentTime = t;
+    }
+  }
+
+  function applyDataset(id) {
+    stopPlay();
+    datasetId = id === "local" && datasets.local ? "local" : "sample";
+    if (datasetId === "local") {
+      CLIPS = datasets.local.clips || [];
+      STILLS = datasets.local.stills || [];
+      localMedia = datasets.local;
+      date = datasets.local.date || date;
+      dateTo = datasets.local.dateTo || date;
+    } else {
+      CLIPS = SAMPLE_CLIPS;
+      STILLS = SAMPLE_STILLS;
+      localMedia = null;
+      date = "2026-12-13";
+      dateTo = "2026-12-13";
+    }
+    picked = {};
+    openId = (CLIPS[0] && CLIPS[0].id) || "";
+    playAt = CLIPS[0] ? new Date(CLIPS[0].at).getTime() : null;
+    render();
   }
 
   function motionTicks(item, s, extra) {
@@ -482,14 +592,16 @@
       for (var m = 0; m <= total; m += step) {
         var when = new Date(s.t0 + m * 60000);
         var clockLabel = pad2(when.getHours()) + ":" + pad2(when.getMinutes());
-        html += "<span>" + (s.days > 1 ? ymd(when).slice(5) + " " + clockLabel : clockLabel) + "</span>";
+        var at = total ? (m / total) * 100 : 0;
+        html += '<span style="left:' + at.toFixed(4) + '%">' + (s.days > 1 ? ymd(when).slice(5) + " " + clockLabel : clockLabel) + "</span>";
       }
       return html;
     }
     for (var i = 0; i <= s.days; i++) {
       var when = new Date(s.t0 + (i * (s.t1 - s.t0)) / s.days);
       var label = s.days === 1 ? String(when.getHours()).padStart(2, "0") + ":00" : ymd(when).slice(5);
-      html += "<span>" + label + "</span>";
+      var atDay = s.days ? (i / s.days) * 100 : 0;
+      html += '<span style="left:' + atDay.toFixed(4) + '%">' + label + "</span>";
     }
     return html;
   }
@@ -604,6 +716,7 @@
 
     if (view === "recordings") {
       html += '<span class="play-pair">' + playButton() + speedDrop() + "</span>";
+      html += frameStep();
       html += btn("det", "", "Show detections", showDet);
       html += btn("audio", "", "Audio", audioOn);
       html += btn("motion", "", "Motion boxes", motionBoxes);
@@ -676,8 +789,10 @@
       }
       gridHtml = '<div class="mock-grid">';
       shots.forEach(function (s) {
-        gridHtml += '<div class="mock-shot" data-act="open" data-id="' + s.id + '"' +
+        gridHtml += '<div class="mock-shot' + (s.src ? " has-still" : "") + '" data-act="open" data-id="' + s.id + '"' +
+          (s.src ? ' style="background-image:url(\'' + esc(s.src) + '\')"' : "") +
           (s.id === openId ? ' aria-current="true"' : "") + ">" +
+          (s.box ? '<span class="mock-box" style="' + boxStyle(s.box) + '">' + esc(s.cls || "") + "</span>" : "") +
           '<span class="mock-shot-actions">' +
           '<button type="button" class="btn btn-dark btn-sm" data-act="play-recording" data-id="' + s.id + '" title="Play on the recording timeline"><i class="bi bi-play-fill"></i></button>' +
           '<button type="button" class="btn btn-dark btn-sm" data-act="download" data-id="' + s.id + '" title="Download"><i class="bi bi-download"></i></button>' +
@@ -737,6 +852,19 @@
       if (deleted[id]) delete picked[id];
     });
     document.getElementById("play-view").innerHTML = viewMenu();
+    var dataSlot = document.getElementById("play-data");
+    if (dataSlot) {
+      if (!datasets.local) {
+        dataSlot.hidden = true;
+        dataSlot.innerHTML = "";
+      } else {
+        dataSlot.hidden = false;
+        dataSlot.innerHTML = '<select class="form-select" id="play-dataset" aria-label="Recording set">' +
+          '<option value="sample"' + (datasetId === "sample" ? " selected" : "") + ">Sample day</option>" +
+          '<option value="local"' + (datasetId === "local" ? " selected" : "") + ">" + esc(datasets.local.label || "Local set") + "</option>" +
+          "</select>";
+      }
+    }
     actions.innerHTML = html;
     filters.innerHTML = filter;
     under.innerHTML = below;
@@ -759,6 +887,7 @@
     paintStage();
     bindNote();
     var scroller = document.getElementById("tl-scroll");
+    if (scroller && timelineArmed) scroller.classList.add("is-armed");
     if (scroller && usesTimeline()) {
       requestAnimationFrame(function () {
         var bounds = span();
@@ -770,9 +899,81 @@
   }
 
   function speedDrop() {
-    return dropMenu("speed", String(speed), [0.5, 1, 2, 4, 8].map(function (n) {
-      return { value: String(n), label: n + "×" };
-    }));
+    return dropMenu("speed", String(speed), [
+      { value: "0.25", label: "1/4×" },
+      { value: "0.5", label: "1/2×" },
+      { value: "1", label: "1×" },
+      { value: "2", label: "2×" },
+      { value: "4", label: "4×" },
+      { value: "8", label: "8×" },
+    ]);
+  }
+
+  function frameStep() {
+    var opts = "";
+    var n;
+    for (n = 0; n <= 99; n++) {
+      opts += '<option value="' + n + '"' + (n === frameSkip ? " selected" : "") + ">" + n + "</option>";
+    }
+    return '<span class="frame-step">' +
+      iconBtn("frame-back", "bi-chevron-left", "Step back. 0 is one frame.") +
+      '<select class="form-select" id="play-skip" title="Frames to skip. 0 steps one frame. 1 to 99 steps that many frames." aria-label="Frames to skip">' + opts + "</select>" +
+      iconBtn("frame-fwd", "bi-chevron-right", "Step forward. 0 is one frame.") +
+      "</span>";
+  }
+
+  function stepFrames(dir) {
+    if (view !== "recordings") return;
+    var wasPlaying = playing;
+    if (playing) stopPlay();
+    var frames = frameSkip === 0 ? 1 : frameSkip;
+    var fps = (localMedia && localMedia.fps) || 20;
+    var s = span();
+    if (playAt === null || playAt < s.t0 || playAt >= s.t1) playAt = s.t0;
+    var next = playAt + dir * frames * (1000 / fps);
+    if (next < s.t0) next = s.t0;
+    if (next >= s.t1) next = s.t1 - 1;
+    playAt = next;
+    if (wasPlaying) render();
+    else {
+      syncPlayingRows();
+      placePlayhead();
+      paintStage();
+    }
+    var label = document.querySelector(".tl-play-label");
+    var shown = frameClock(playAt);
+    if (label) label.textContent = shown;
+    setStatus(shown + (dir < 0 ? " · back " : " · ahead ") + frames + (frames === 1 ? " frame." : " frames."));
+  }
+
+  function frameClock(ms) {
+    var d = new Date(ms);
+    var frac = String(d.getMilliseconds()).padStart(3, "0");
+    return playLabel(ms).replace(/ ([AP]M)$/, "." + frac + " $1");
+  }
+
+  function releaseFieldFocus() {
+    var active = document.activeElement;
+    if (!active || !active.closest || !active.closest(".frame-step")) return;
+    active.blur();
+    setTimeout(function () {
+      var still = document.activeElement;
+      if (still && still.closest && still.closest(".frame-step")) still.blur();
+    }, 0);
+  }
+
+  function disarmTimeline() {
+    timelineArmed = false;
+    var scroller = document.getElementById("tl-scroll");
+    if (scroller) scroller.classList.remove("is-armed");
+  }
+
+  function armTimeline() {
+    if (view !== "recordings") return;
+    releaseFieldFocus();
+    timelineArmed = true;
+    var scroller = document.getElementById("tl-scroll");
+    if (scroller) scroller.classList.add("is-armed");
   }
 
   function frameRate() {
@@ -1268,7 +1469,7 @@
     armStep();
   }
 
-  document.getElementById("play-root").addEventListener("change", function (ev) {
+  document.querySelector("#page-playback .card").addEventListener("change", function (ev) {
     if (ev.target.id === "play-view") {
       view = ev.target.value;
       if (view !== "snapshots" && view !== "timelapse" && type === "timelapse") type = "all";
@@ -1290,6 +1491,10 @@
       render();
     } else if (ev.target.id === "play-speed") {
       speed = Number(ev.target.value) || 1;
+    } else if (ev.target.id === "play-skip") {
+      frameSkip = Math.max(0, Math.min(99, Number(ev.target.value) || 0));
+    } else if (ev.target.id === "play-dataset") {
+      applyDataset(ev.target.value);
     } else if (ev.target.id === "play-date-to") {
       dateTo = ev.target.value;
       stopPlay();
@@ -1399,6 +1604,16 @@
       var shot = STILLS.filter(function (s) { return s.id === id; })[0];
       if (!shot) return;
       document.getElementById("shot-modal-label").textContent = shot.label + " " + dayOf(shot.at) + " " + clock(shot.at);
+      var shotImg = document.querySelector("#shotModal img");
+      if (shotImg) shotImg.src = shot.src || "a/nostream.svg";
+      var shotBox = document.getElementById("shot-box");
+      if (shotBox) {
+        if (shot.box) {
+          shotBox.classList.remove("d-none");
+          shotBox.style.cssText = boxStyle(shot.box);
+          shotBox.textContent = shot.cls || "";
+        } else shotBox.classList.add("d-none");
+      }
       bootstrap.Modal.getOrCreateInstance(document.getElementById("shotModal")).show();
       return;
     }
@@ -1440,6 +1655,10 @@
         if (opened) playAt = new Date(opened.at).getTime();
       }
       render();
+      return;
+    }
+    if (act === "frame-back" || act === "frame-fwd") {
+      stepFrames(act === "frame-back" ? -1 : 1);
       return;
     }
     if (act === "play") {
@@ -1589,6 +1808,7 @@
     }
     var tl = ev.target.closest(".tl");
     if (!tl || !usesTimeline()) return;
+    if (view === "recordings") armTimeline();
     ev.preventDefault();
     if (window.getSelection) {
       var sel = window.getSelection();
@@ -1661,8 +1881,18 @@
   window.addEventListener("pointercancel", endScrub);
   window.addEventListener("blur", function () { endScrub(); });
 
+  document.addEventListener("pointerdown", function (ev) {
+    if (ev.target.closest(".tl")) return;
+    disarmTimeline();
+  });
+
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") closeDrops();
+    if (!timelineArmed || playing || view !== "recordings") return;
+    if (ev.target && ev.target.closest && ev.target.closest("input, textarea, select")) return;
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+    ev.preventDefault();
+    stepFrames(ev.key === "ArrowLeft" ? -1 : 1);
   });
 
   document.getElementById("delete-confirm").addEventListener("click", function () {
@@ -1680,6 +1910,15 @@
       ? "Deleted 1 " + (audioGone ? "audio file." : "recording.")
       : "Deleted " + n + " " + (audioGone ? "audio files." : "recordings."));
   });
+
+  fetch("local-media/index.json").then(function (res) {
+    if (!res.ok) return null;
+    return res.json();
+  }).then(function (data) {
+    if (!data || !data.clips) return;
+    datasets.local = data;
+    render();
+  }).catch(function () {});
 
   render();
 })();
