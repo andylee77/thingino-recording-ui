@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>thingino · Detection</title>
+  <script src="a/theme-init.js"></script>
+  <link rel="icon" type="image/svg+xml" href="a/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="a/main.css">
+  <link rel="stylesheet" href="a/mock.css?v=89">
+</head>
+<body id="page-config-detect">
+<nav data-app-nav></nav>
+<main class="pb-4">
+  <div class="container" style="min-height:80vh">
+    <section>
+      <div class="card mb-3">
+        <div class="card-header d-flex align-items-start gap-2">
+          <div class="me-auto">
+            <h2 class="card-title">Detection</h2>
+            <small>The camera can look for people and objects in the picture, show you what it finds and send events about them.</small>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="det-reload" title="Reload values from camera" disabled>
+            <i class="bi bi-arrow-clockwise"></i> Reload
+          </button>
+        </div>
+        <div class="card-body">
+
+      <div class="row g-3 mb-3">
+        <div class="col-lg-5">
+          <div class="card h-100 mb-0">
+            <div class="card-header"><h5 class="card-title mb-0">Status</h5></div>
+            <div class="card-body">
+              <dl class="row small mb-0">
+                <dt class="col-sm-4">State</dt><dd class="col-sm-8" id="det-state">off</dd>
+                <dt class="col-sm-4">Source</dt><dd class="col-sm-8">the streamer, on the sub stream</dd>
+                <dt class="col-sm-4">Events</dt><dd class="col-sm-8">sample</dd>
+                <dt class="col-sm-4">Now detected</dt><dd class="col-sm-8 mb-0">person</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="card h-100 mb-0">
+            <div class="card-header"><h5 class="card-title mb-0">Detection</h5></div>
+          <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <p class="form-switch mb-0">
+                <input type="checkbox" id="det_enabled" role="switch" class="form-check-input">
+                <label for="det_enabled" class="form-check-label">Enable detection</label>
+              </p>
+              <p class="form-switch mb-0">
+                <input type="checkbox" id="det_draw_boxes" role="switch" class="form-check-input">
+                <label for="det_draw_boxes" class="form-check-label" title="These boxes are part of the video: every viewer and every recording of the sub stream has them. Show detections on the live card is for you, on either stream, and is not burned in.">Draw the boxes into the sub stream</label>
+              </p>
+            </div>
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label mb-0" for="det_algorithm">Method</label>
+                <select id="det_algorithm" class="form-select">
+                  <option value="move">Motion</option>
+                  <option value="base_move">Motion (basic)</option>
+                  <option value="persondet">People</option>
+                  <option value="yolo">Objects (model)</option>
+                </select>
+                <small class="text-secondary" id="det-algorithm-hint"></small>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label mb-0" for="det_sensitivity">Sensitivity</label>
+                <input type="number" id="det_sensitivity" class="form-control" min="0" max="5" step="1">
+                <small class="text-secondary">Of the motion methods: 0 to 5.</small>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label mb-0" for="det_cooldown_time">Cooldown (s)</label>
+                <input type="number" id="det_cooldown_time" class="form-control" min="0" max="3600" step="1">
+                <small class="text-secondary">How long a motion event lasts after the last motion. This is the motion post-capture, not a second number.</small>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="det-form">
+        <div class="row g-3 mb-3" id="det-model-card">
+              <div class="col-lg-6">
+                <div class="card h-100 mb-0">
+                  <div class="card-header"><h5 class="card-title mb-0">Model files</h5></div>
+                  <div class="card-body">
+                    <div class="row g-3">
+                      <div class="col-sm-6">
+                        <label class="form-label mb-0" for="det_source">From</label>
+                        <select id="det_source" class="form-select">
+                          <option value="builtin">Built in</option>
+                          <option value="sdcard">SD card models/</option>
+                          <option value="custom">Custom path</option>
+                        </select>
+                        <small class="text-secondary" id="det-model-note"></small>
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="form-label mb-0" for="det_model">Model</label>
+                        <select id="det_model" class="form-select"></select>
+                        <small class="text-danger d-block d-none" id="det-no-model">There is no model file, so this method stays off.</small>
+                      </div>
+                      <div class="col-12 d-none" id="det-custom-wrap">
+                        <label class="form-label mb-0" for="det_model_path">Custom path</label>
+                        <input type="text" id="det_model_path" class="form-control">
+                      </div>
+                      <div class="col-12">
+                        <form id="modelUpload" method="post" action="/x/json-model-upload.cgi" enctype="multipart/form-data">
+                          <div class="row g-3">
+                            <div class="col-sm-6">
+                              <label class="form-label mb-0" for="modelfile">Model file</label>
+                              <input type="file" class="form-control" id="modelfile" name="modelfile" accept=".img,.bin">
+                            </div>
+                            <div class="col-sm-6">
+                              <label class="form-label mb-0" for="namesfile">Class names file</label>
+                              <input type="file" class="form-control" id="namesfile" name="namesfile" accept=".txt,.labels">
+                            </div>
+                            <div class="col-12">
+                              <button type="submit" class="btn mock-save">Upload</button>
+                            </div>
+                          </div>
+                        </form>
+                        <small class="text-secondary d-block mt-2">Writes into the SD card models/ folder. The file is refused when it is not a .img or a .bin, or when the class-names file is not in the same upload.</small>
+                        <small id="upload-note" class="d-block"></small>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="card h-100 mb-0">
+                  <div class="card-header"><h5 class="card-title mb-0">Model config</h5></div>
+                  <div class="card-body">
+                    <div class="row g-3">
+                      <div class="col-sm-6">
+                        <label class="form-label mb-0" for="det_num_classes">Classes</label>
+                        <input type="number" id="det_num_classes" class="form-control" min="1" max="80" step="1">
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="form-label mb-0" for="det_iou">Overlap (%)</label>
+                        <input type="number" id="det_iou" class="form-control" min="10" max="90" step="1">
+                        <small class="text-secondary">How much two boxes may share before one is dropped.</small>
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="form-label mb-0" for="det_confidence">Confidence (%)</label>
+                        <input type="number" id="det_confidence" class="form-control" min="5" max="95" step="1">
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="form-label mb-0" for="det_rate">Inferences per second</label>
+                        <input type="number" id="det_rate" class="form-control" min="0" max="25" step="0.1">
+                        <small class="text-secondary">0 runs as fast as it can.</small>
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label mb-0" for="det_labels">Class names, in model order</label>
+                        <input type="text" id="det_labels" class="form-control">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-lg-6">
+            <div class="card h-100 mb-0">
+              <div class="card-header"><h5 class="card-title mb-0">Events</h5></div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label class="form-label mb-0" for="det_report">Report these classes</label>
+                    <input type="text" id="det_report" class="form-control" placeholder="person,car">
+                    <small class="text-secondary">The detect set. Comma-separated.</small>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label mb-0" for="det_alarm">Alarm classes</label>
+                    <input type="text" id="det_alarm" class="form-control" placeholder="person">
+                    <small class="text-secondary">A subset of the detect set. Empty means no class is an alert by itself.</small>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label mb-0" for="det_hold_ms">Presence hold (ms)</label>
+                    <input type="number" id="det_hold_ms" class="form-control" min="0" max="60000" step="500">
+                    <small class="text-secondary">How long a class stays present after its last detection.</small>
+                  </div>
+                  <div class="col-12">
+                    <p class="form-switch mb-0">
+                      <input type="checkbox" id="det_onvif" role="switch" class="form-check-input">
+                      <label for="det_onvif" class="form-check-label">ONVIF events</label>
+                    </p>
+                    <small class="text-secondary d-block">This camera's ONVIF topics for the reported classes. ONVIF still only moves a PTZ.</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card h-100 mb-0">
+              <div class="card-header"><h5 class="card-title mb-0">Triggers</h5></div>
+              <div class="card-body">
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th></th><th>Motion</th><th>Detect</th><th>Alert</th></tr></thead>
+                    <tbody>
+                      <tr><td>Play on speaker</td><td><input type="checkbox" id="trig-speaker-motion"></td><td><input type="checkbox" id="trig-speaker-detect"></td><td><input type="checkbox" id="trig-speaker-alert"></td></tr>
+                      <tr><td>White light</td><td><input type="checkbox" id="trig-white-motion"></td><td><input type="checkbox" id="trig-white-detect"></td><td><input type="checkbox" id="trig-white-alert"></td></tr>
+                      <tr><td>Status flash</td><td><input type="checkbox" id="trig-status-motion"></td><td><input type="checkbox" id="trig-status-detect"></td><td><input type="checkbox" id="trig-status-alert"></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="card mt-3" id="det-picture">
+        <div class="card-header"><h5 class="card-title mb-0">Masks / zones</h5></div>
+        <div class="card-body p-0">
+          <div class="region-editor">
+            <div class="region-side" id="region-list"></div>
+            <div class="region-stage">
+              <div class="mock-controls d-flex flex-wrap gap-2 p-2">
+                <label class="btn btn-outline-secondary"><input class="form-check-input me-1" type="checkbox" id="ov-det" checked> Show detections</label>
+                <label class="btn btn-outline-secondary"><input class="form-check-input me-1" type="checkbox" id="ov-motion"> Motion boxes</label>
+              </div>
+              <div class="raptor-video-wrap" id="det-frame">
+                <img src="a/nostream.svg" alt="">
+                <div class="mock-box" data-layer="det" style="left:36%;top:22%;width:16%;height:46%">person</div>
+                <div class="mock-box motion d-none" data-layer="motion" style="left:8%;top:58%;width:24%;height:20%">motion</div>
+                <svg id="region-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+                <div id="region-handles"></div>
+              </div>
+              <p class="small text-secondary px-2 pt-2 mb-0">Click a name to select it, and click it again to clear the selection. Click the picture to add a point. Drag a point to move it. Double-click a point to remove it.</p>
+              <p class="text-secondary small px-2 py-2 mb-0">A zone is detect or alarm. An alarm-class object in an alarm zone is an alert. Any other reported object is a detection. No zones means the alarm class list decides for the whole frame. A motion mask is ignored for motion. An object mask is ignored for detection, for every reported class or for one class. Raptor's privacy page is a full-frame cover, not these regions. A PTZ cannot use an image-space mask.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+        <button type="button" id="det-save" class="btn mock-save mt-3"><i class="bi bi-floppy me-1"></i> Save changes</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="modal fade" id="saveModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Save</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body" id="save-keys"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn mock-save" id="save-confirm">Write these keys</button>
+      </div>
+    </div>
+  </div>
+</div>
+<footer data-app-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+  integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+<script src="a/dom.js"></script>
+<script src="a/mock-store.js?v=24"></script>
+<script src="a/nav-config.js?v=24"></script>
+<script src="a/navigation.js"></script>
+<script src="a/footer.js"></script>
+<script src="a/mock-detect.js?v=2"></script>
+</body>
+</html>

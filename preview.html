@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>thingino · Raptor WebRTC preview</title>
+  <script src="a/theme-init.js"></script>
+  <link rel="icon" type="image/svg+xml" href="a/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="a/main.css">
+  <link rel="stylesheet" href="a/mock.css?v=89">
+</head>
+<body id="page-preview">
+<nav data-app-nav></nav>
+<main class="pb-4">
+  <div class="container" style="min-height:80vh">
+    <section>
+      <div class="card mb-3">
+        <div class="card-header">
+          <div class="live-title-row">
+            <div>
+              <h2 class="card-title mb-0">Raptor WebRTC Live View</h2>
+              <small>Native WebRTC client (no iframe)</small>
+            </div>
+            <div class="live-connect">
+              <select class="form-select form-select-sm" id="webrtc-stream" title="Select stream" style="width:auto; min-width:8.5rem;">
+                <option value="0">Main stream</option>
+                <option value="1">Sub stream</option>
+              </select>
+              <select class="form-select form-select-sm" id="webrtc-zoom" title="Select digital zoom" style="width:auto; min-width:4.5rem;">
+                <option value="1">1x</option>
+                <option value="2">2x</option>
+                <option value="4">4x</option>
+              </select>
+              <button type="button" class="btn btn-outline-secondary" id="webrtc-connect" title="Connect/Disconnect WebRTC stream"><i class="bi bi-play-circle"></i> Connect</button>
+            </div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="preview-header-actions live-actions" id="button-bar">
+            <div class="live-group">
+              <button type="button" class="btn btn-outline-secondary" id="live-motion" title="Turn motion on. One at a time."><i class="bi bi-person-walking"></i> Motion</button>
+              <button type="button" class="btn btn-outline-secondary" id="live-detect" title="Turn detection on. One at a time."><i class="bi bi-bullseye"></i> Detect</button>
+            </div>
+            <div class="live-group">
+              <button type="button" class="btn btn-outline-secondary" id="live-privacy" title="Privacy"><i class="bi bi-eye-slash"></i> Privacy</button>
+            </div>
+            <div class="live-group">
+              <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" id="daynight" title="Day / Night" data-bs-toggle="dropdown" aria-expanded="false">
+                  <i class="bi bi-sun"></i> <span id="daynight-text">Auto mode</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button type="button" class="dropdown-item btn btn-secondary" id="auto"><i class="bi bi-magic"></i><span class="ms-1">Auto mode</span></button></li>
+                  <li><button type="button" class="dropdown-item btn btn-secondary" id="day"><i class="bi bi-sun"></i><span class="ms-1">Day mode</span></button></li>
+                  <li><button type="button" class="dropdown-item btn btn-secondary" id="night"><i class="bi bi-moon"></i><span class="ms-1">Night mode</span></button></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><span class="dropdown-item-text py-1">Light level <span id="daynight-gain">36</span></span></li>
+                  <li><button type="button" class="dropdown-item btn btn-secondary" id="ircut" title="On is color. Off is IR."><i class="bi bi-transparency"></i><span class="ms-1">IR cut filter</span></button></li>
+                  <li><a class="dropdown-item" href="config-photosensing.html"><i class="bi bi-gear"></i><span class="ms-1">Photosensing Config</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="live-group">
+              <div class="btn-group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" id="live-leds" title="LEDs" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-lightbulb"></i> LEDs</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><div class="led-row"><button type="button" class="dropdown-item btn btn-secondary" id="ir850"><i class="bi bi-lightbulb"></i><span class="ms-1">IR LED 850 nm</span></button><input class="form-control form-control-sm led-pwm" id="ir850-pwm" type="number" min="0" max="255" title="PWM" aria-label="IR LED 850 nm PWM"></div></li>
+                  <li><div class="led-row"><button type="button" class="dropdown-item btn btn-secondary" id="ir940"><i class="bi bi-lightbulb"></i><span class="ms-1">IR LED 940 nm</span></button><input class="form-control form-control-sm led-pwm" id="ir940-pwm" type="number" min="0" max="255" title="PWM" aria-label="IR LED 940 nm PWM"></div></li>
+                  <li><div class="led-row"><button type="button" class="dropdown-item btn btn-secondary" id="white"><i class="bi bi-lightbulb"></i><span class="ms-1">White LED</span></button><input class="form-control form-control-sm led-pwm" id="white-pwm" type="number" min="0" max="255" title="PWM" aria-label="White LED PWM"></div></li>
+                  <li><div class="led-row"><button type="button" class="dropdown-item btn btn-secondary" id="led-red"><i class="bi bi-lightbulb"></i><span class="ms-1">Red LED</span></button><input class="form-control form-control-sm led-pwm" id="led-red-pwm" type="number" min="0" max="255" title="PWM" aria-label="Red LED PWM"></div></li>
+                  <li><div class="led-row"><button type="button" class="dropdown-item btn btn-secondary" id="led-blue"><i class="bi bi-lightbulb"></i><span class="ms-1">Blue LED</span></button><input class="form-control form-control-sm led-pwm" id="led-blue-pwm" type="number" min="0" max="255" title="PWM" aria-label="Blue LED PWM"></div></li>
+                  <li><div class="led-row"><button type="button" class="dropdown-item btn btn-secondary" id="led-green"><i class="bi bi-lightbulb"></i><span class="ms-1">Green LED</span></button><input class="form-control form-control-sm led-pwm" id="led-green-pwm" type="number" min="0" max="255" title="PWM" aria-label="Green LED PWM"></div></li>
+                </ul>
+              </div>
+            </div>
+            <div class="live-group">
+              <button type="button" class="btn btn-outline-secondary" id="live-mic" title="Mic sets mic_enabled. Off means the recording file has no audio."><i class="bi bi-mic"></i> Mic</button>
+              <button type="button" class="btn btn-outline-secondary" id="live-speaker" title="Speaker sets spk_enabled."><i class="bi bi-volume-up"></i> Speaker</button>
+            </div>
+            <div class="live-group">
+              <button type="button" class="btn btn-outline-secondary" id="webrtc-mute" title="Listen"><i class="bi bi-volume-up"></i> Listen</button>
+              <button type="button" class="btn btn-outline-secondary" id="webrtc-talk" title="Hold to talk"><i class="bi bi-mic"></i> Hold to Talk</button>
+            </div>
+            <div class="live-group">
+              <button type="button" class="btn btn-outline-secondary" id="live-det" title="Show detections"><i class="bi bi-bounding-box"></i> Show detections</button>
+            </div>
+            <div class="live-group">
+              <button type="button" class="btn btn-outline-secondary" id="live-masks" title="Motion masks"><i class="bi bi-square"></i> Motion masks</button>
+            </div>
+          </div>
+          <div class="raptor-video-wrap" id="frame">
+            <img src="a/nostream.svg" alt="Live picture">
+            <div class="mock-box d-none" id="live-det-box" style="left:38%;top:28%;width:18%;height:42%">person</div>
+            <div class="mock-mask d-none" id="live-mask" style="left:6%;top:62%;width:28%;height:22%"></div>
+            <div class="mock-cover d-none" id="live-privacy-cover">Privacy</div>
+            <div class="position-absolute top-50 start-50 translate-middle" id="motor-overlay">
+              <div id="motor">
+                <div class="jst">
+                  <a class="s" data-dir="uc"></a>
+                  <a class="s" data-dir="ur"></a>
+                  <a class="s" data-dir="cr"></a>
+                  <a class="s" data-dir="dr"></a>
+                  <a class="s" data-dir="dc"></a>
+                  <a class="s" data-dir="dl"></a>
+                  <a class="s" data-dir="cl"></a>
+                  <a class="s" data-dir="ul"></a>
+                  <a class="b" data-dir="h" title="Home"></a>
+                </div>
+              </div>
+            </div>
+            <div class="position-absolute top-50 end-0 translate-middle-y me-3 btn-group-vertical" id="lens-overlay" style="opacity:.75">
+              <button type="button" class="btn btn-dark" data-lens="zoom_in" title="Zoom in"><i class="bi bi-zoom-in"></i></button>
+              <button type="button" class="btn btn-dark" data-lens="zoom_out" title="Zoom out"><i class="bi bi-zoom-out"></i></button>
+              <button type="button" class="btn btn-dark" data-lens="focus_near" title="Focus near"><i class="bi bi-dash-circle"></i></button>
+              <button type="button" class="btn btn-dark" data-lens="focus_far" title="Focus far"><i class="bi bi-plus-circle"></i></button>
+            </div>
+            <div class="position-absolute bottom-0 start-0 p-2 text-light small" id="live-stage-label">Main stream</div>
+          </div>
+          <div class="raptor-hint mt-2" id="webrtc-status"></div>
+        </div>
+      </div>
+      <div class="preview-endpoints text-center" id="preview-endpoints">
+        <small>Direct endpoints. Click a link to copy its URL to clipboard.</small>
+        <div class="dropdown d-lg-none mt-2" id="preview-endpoint-dropdown">
+          <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-link-45deg"></i> Endpoints
+          </button>
+          <ul class="dropdown-menu" id="preview-endpoint-dropdown-menu"></ul>
+        </div>
+        <div class="preview-endpoint-list mx-4 d-none d-lg-inline-flex" id="preview-endpoint-list"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer data-app-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+  integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+<script src="a/dom.js"></script>
+<script src="a/mock-store.js"></script>
+<script src="a/nav-config.js?v=24"></script>
+<script src="a/navigation.js"></script>
+<script src="a/footer.js"></script>
+<script src="a/mock-live.js"></script>
+</body>
+</html>
