@@ -1,6 +1,7 @@
 window.thinginoUIConfig = {
   nav: {
     brandHref: "preview.html",
+    brandLogo: "a/logo.svg",
     items: [
       {
         type: "dropdown",
